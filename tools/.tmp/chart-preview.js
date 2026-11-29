@@ -78,9 +78,9 @@ const html = `<!doctype html>
   .chart { display: block; width: 100%; height: 125px; }
 </style></head>
 <body>
-  ${card('吨位走势', '近 30 天', daySet, 'day')}
-  ${card('吨位走势', '近 30 周', weekSet, 'week')}
-  ${card('吨位走势', '近 30 月', monthSet, 'month')}
+  ${card('容量走势', '近 30 天', daySet, 'day')}
+  ${card('容量走势', '近 30 周', weekSet, 'week')}
+  ${card('容量走势', '近 30 月', monthSet, 'month')}
 <script>
   const TH = { line: 'rgba(43,36,22,0.10)', arrow: '#A69F8E', brand: '#FFC300', brandDeep: '#E0A100' };
   const T = { current: function () { return TH; } };

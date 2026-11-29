@@ -36,9 +36,9 @@
       </view>
     </view>
 
-    <!-- 吨位走势：日K / 周K / 月K -->
+    <!-- 容量走势：日K / 周K / 月K -->
     <view class="card">
-      <view class="card-title">吨位走势<text class="sub">{{loadRangeText}} · 合计 {{loadSum.text}} {{loadSum.unit}}</text></view>
+      <view class="card-title">容量走势<text class="sub">{{loadRangeText}} · 合计 {{loadSum.text}} {{loadSum.unit}}</text></view>
       <view class="ktabs">
         <view class="ktab {{gran === 'day' ? 'on' : ''}}" data-g="day" bindtap="pickGran">日K</view>
         <view class="ktab {{gran === 'week' ? 'on' : ''}}" data-g="week" bindtap="pickGran">周K</view>

@@ -15,7 +15,7 @@ Page({
     },
     byType: [],
     loadTotal: null,
-    /* 吨位走势：gran 决定按日/周/月聚合，默认日K */
+    /* 容量走势：gran 决定按日/周/月聚合，默认日K */
     gran: 'day',
     loadSeries: [],
     loadSum: null,
@@ -213,12 +213,20 @@ Page({
         ctx.fillText(toTon ? (v / 1000).toFixed(1) : String(Math.round(v)), padL - 6, y)
       }
 
-      /* 每天一根柱：最后一个桶（当前周期）加深，没训练的日子留空 */
+      /* 每天一根柱：最后一个桶（当前周期）加深；没训练的日子画满高虚线空心柱 */
       let peak = -1
       data.forEach(function (d, i) {
         if (d.kg > 0 && (peak < 0 || d.kg > data[peak].kg)) peak = i
-        if (!d.kg) return
         const cx = padL + slot * i + slot / 2
+        if (!d.kg) {
+          ctx.save()
+          ctx.setLineDash([3, 3])
+          ctx.strokeStyle = th.arrow
+          ctx.lineWidth = 1
+          ctx.strokeRect(cx - barW / 2 + 0.5, padT, barW - 1, plotH)
+          ctx.restore()
+          return
+        }
         const bh = Math.max(2, (d.kg / max) * plotH)
         ctx.fillStyle = i === n - 1 ? th.brandDeep : th.brand
         ctx.fillRect(cx - barW / 2, padT + plotH - bh, barW, bh)
