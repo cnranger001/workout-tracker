@@ -34,6 +34,8 @@ const BUILTIN = [
   { key: 'legcurl', name: '坐/卧 弯腿举', emoji: '🦵', icon: 'legcurl', color: '#F2637B', soft: '#FDEAEE', desc: '下肢 · 腘绳肌', goal: 30 },
   /* 倒蹬机：坐姿腿举，身体重量由座椅承担，只算器械配重（全新项目，无历史数据） */
   { key: 'legpress', name: '倒蹬机', emoji: '🦵', icon: 'legpress', color: '#06B6D4', soft: '#E4F6FA', desc: '下肢 · 股四头肌', goal: 40 },
+  /* 北欧挺：跪姿脚踝固定、身体正直前倾，腘绳肌离心控制，默认按体重 50% 折算 */
+  { key: 'nordic', name: '北欧挺', emoji: '🦵', icon: 'nordic', color: '#F2637B', soft: '#FDEAEE', desc: '下肢 · 腘绳肌', goal: 12 },
   /* 卧推与下拉类：负重来自杠铃 / 哑铃 / 器械配重，自重比例按 0% 处理 */
   { key: 'dbbench', name: '哑铃卧推', emoji: '🏋️', icon: 'dbbench', color: '#8B5CF6', soft: '#F1EBFE', desc: '胸部 · 胸大肌', goal: 20 },
   { key: 'benchpress', name: '杠铃卧推', emoji: '🏋️', icon: 'benchpress', color: '#E3A800', soft: '#FFF3C9', desc: '胸部 · 胸大肌', goal: 20 },
@@ -80,7 +82,8 @@ const ICON_FILES = {
   adduct: '/images/ex-adduct.png',
   calf: '/images/ex-calf.png',
   legpresscalf: '/images/ex-legpresscalf.png',
-  powerbar: '/images/ex-powerbar.png'
+  powerbar: '/images/ex-powerbar.png',
+  nordic: '/images/ex-nordic.png'
 }
 
 /** 老令牌 → 新令牌（杠铃划船的旧图标已换成坐姿绳索划船） */
@@ -95,7 +98,7 @@ const ICON_NAMES = {
   bulgarian: '保加利亚深蹲', lateral: '侧平举', hipbridge: '臀推', lunge: '箭步蹲',
   run: '跑步', ohp: '站姿推举',
   invertedrow: '澳式引体', abduct: '髋外展', adduct: '髋内收', calf: '提踵', legpresscalf: '倒蹬机提踵',
-  powerbar: '臂力棒'
+  powerbar: '臂力棒', nordic: '北欧挺'
 }
 
 /**
@@ -113,7 +116,8 @@ const MUSCLE_BY_ICON = {
   bulgarian: '下肢 · 股四头肌·腘绳肌·臀大肌', lateral: '肩部 · 三角肌中束', hipbridge: '臀部 · 臀大肌',
   lunge: '下肢 · 臀腿', run: '有氧 · 全身', ohp: '肩部 · 三角肌',
   invertedrow: '背部 · 中背', abduct: '臀部 · 臀中肌', adduct: '大腿 · 内收肌',
-  calf: '小腿 · 腓肠肌', legpresscalf: '小腿 · 比目鱼肌', powerbar: '上肢 · 胸肩三头'
+  calf: '小腿 · 腓肠肌', legpresscalf: '小腿 · 比目鱼肌', powerbar: '上肢 · 胸肩三头',
+  nordic: '下肢 · 腘绳肌'
 }
 
 /** 项目描述为空时，用图标推一个训练部位出来（拿不到就返回 ''） */
@@ -499,6 +503,7 @@ const LEGPRESS_KEY = 'legpress'
 const DBBENCH_KEY = 'dbbench'
 const BENCHPRESS_KEY = 'benchpress'
 const PULLDOWN_KEY = 'pulldown'
+const NORDIC_KEY = 'nordic'
 
 /**
  * 项目改名表：旧名（名称核心）→ 新名。
@@ -599,6 +604,13 @@ function isBarbellBenchName(name) {
 function isPulldownName(name) {
   const core = nameCore(name)
   return core === 'pulldown' || core.indexOf('高位下拉') >= 0
+}
+
+/** 北欧挺：中文「北欧挺」「北欧腿弯举」或英文名 Nordic（nameCore 抹平空格和大小写） */
+function isNordicName(name) {
+  const core = nameCore(name)
+  return core.indexOf('北欧挺') >= 0 || core.indexOf('北欧腿弯举') >= 0 ||
+    core.indexOf('nordic') >= 0
 }
 
 /** 按 key 取一条内置定义 */
@@ -849,6 +861,7 @@ function mergeDuplicateExercises(list) {
   if (promoteBuiltin(list, DBBENCH_KEY, isDumbbellBenchName)) listChanged = true
   if (promoteBuiltin(list, BENCHPRESS_KEY, isBarbellBenchName)) listChanged = true
   if (promoteBuiltin(list, PULLDOWN_KEY, isPulldownName)) listChanged = true
+  if (promoteBuiltin(list, NORDIC_KEY, isNordicName)) listChanged = true
 
   /* 项目改名：老名字就地升级，已有记录跟着走（记录挂在 key 上，不用动） */
   list.forEach(function (e) {
@@ -1533,6 +1546,8 @@ const BW_RULES = [
   { ratio: 0.9, keys: ['dips', 'dip'], names: ['双杠臂屈伸', '双杠曲臂伸'] },
   /* 保加利亚深蹲：单腿承担大部分体重，另一条腿搭在凳上分担一小部分 */
   { ratio: 0.75, keys: ['bulgarian'], names: ['保加利亚'] },
+  /* 北欧挺：跪姿前倾由腘绳肌离心控制，默认按体重 50% 折算（名字含英文 Nordic 也命中） */
+  { ratio: 0.5, keys: ['nordic'], names: ['北欧挺', 'nordic'] },
   /* 澳式引体：脚跟着地、身体斜挂，实际拉起约一半体重 */
   { ratio: 0.5, keys: ['invertedrow'], names: ['澳式引体'] },
   /* 俯卧撑：标准姿势双手撑起约一半体重 */
