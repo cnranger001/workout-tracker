@@ -39,28 +39,39 @@ function fmtNum(v) {
  * 负重纪录提示：这个项目历史最高负重是多少、当前输入离它还差多少 kg。
  * 纪录只在「记一组」时刷新，所以正在输入的更大重量会显示成「超出」，
  * 提醒用户点一下对号就能破纪录。
+ * isNew：这组刚刷新了纪录（新值 > 旧纪录）——此时 gap 会是 0，显示「新纪录」，
+ * 不能写「已追平」；只有恰好等于一条更早的纪录才叫追平。
  */
-function bestHint(best, weightValue) {
+function bestHint(best, weightValue, isNew) {
   const b = Math.round((Number(best) || 0) * 10) / 10
   if (b <= 0) return { best: 0, text: '暂无负重纪录', tone: 'none' }
   const cur = Math.round((parseFloat(weightValue) || 0) * 10) / 10
   const gap = Math.round((b - cur) * 10) / 10
   if (gap > 0) return { best: b, text: '纪录 ' + fmtNum(b) + 'kg · 还差 ' + fmtNum(gap) + 'kg', tone: 'behind' }
-  if (gap === 0) return { best: b, text: '纪录 ' + fmtNum(b) + 'kg · 已追平', tone: 'match' }
+  if (gap === 0) {
+    return isNew
+      ? { best: b, text: '纪录 ' + fmtNum(b) + 'kg · 新纪录', tone: 'ahead' }
+      : { best: b, text: '纪录 ' + fmtNum(b) + 'kg · 已追平', tone: 'match' }
+  }
   return { best: b, text: '纪录 ' + fmtNum(b) + 'kg · 超出 ' + fmtNum(-gap) + 'kg', tone: 'ahead' }
 }
 
 /**
  * 自重项目纪录提示：历史最高「单日总次数」是多少、今天还差多少次。
  * 跟负重输入无关，所以输入 kg 时这行不会跳。
+ * isNew 含义同 bestHint：今天的总次数刚超过旧纪录时显示「新纪录」。
  */
-function repsHint(best, done) {
+function repsHint(best, done, isNew) {
   const b = Math.round(Number(best) || 0)
   if (b <= 0) return { best: 0, text: '暂无次数纪录', tone: 'none' }
   const cur = Math.round(Number(done) || 0)
   const gap = b - cur
   if (gap > 0) return { best: b, text: '纪录 ' + formatKg(b) + '次 · 还差 ' + formatKg(gap) + '次', tone: 'behind' }
-  if (gap === 0) return { best: b, text: '纪录 ' + formatKg(b) + '次 · 已追平', tone: 'match' }
+  if (gap === 0) {
+    return isNew
+      ? { best: b, text: '纪录 ' + formatKg(b) + '次 · 新纪录', tone: 'ahead' }
+      : { best: b, text: '纪录 ' + formatKg(b) + '次 · 已追平', tone: 'match' }
+  }
   return { best: b, text: '纪录 ' + formatKg(b) + '次 · 超出 ' + formatKg(-gap) + '次', tone: 'ahead' }
 }
 
@@ -262,6 +273,8 @@ Page({
     const bestMap = S.getAllBestWeights()
     const expandedMap = this._expanded || {}
     const weightMap = this._weights || {}
+    /* 记一组后短暂标记「刚破纪录」的项目：只在紧接着的这次 refresh 显示「新纪录」，用完即清 */
+    const newRecords = this._newRecords || {}
 
     const self = this
     const cards = ordered.map(function (ex) {
@@ -278,7 +291,9 @@ Page({
         : (lastWeights[ex.key] > 0 ? String(lastWeights[ex.key]) : '')
       /* 自重项目按当天总次数算纪录/排名，其他项目按负重 kg */
       const bw = S.isBodyweightExercise(ex)
-      const bh = bw ? repsHint(S.bestRepsOf(ex.key), done) : bestHint(bestMap[ex.key], weight)
+      const bh = bw
+        ? repsHint(S.bestRepsOf(ex.key), done, !!newRecords[ex.key])
+        : bestHint(bestMap[ex.key], weight, !!newRecords[ex.key])
       const lr = S.exerciseLoadRank(date, ex.key)
       return {
         key: ex.key,
@@ -357,6 +372,8 @@ Page({
       rank: rank,
       rankTip: rankTip
     })
+    /* 「新纪录」标记只用于这一次刷新；之后再进页面 / 切日期就是旧的了 */
+    this._newRecords = {}
   },
 
   /* ---------------------- 次数拨轮：左右滑动 ---------------------- */
@@ -493,9 +510,18 @@ Page({
       return
     }
 
+    const ex = S.getExerciseMap()[type] || {}
+    const bw = S.isBodyweightExercise(ex)
+    /* 破纪录判定必须在 addSet 之前取旧纪录：addSet 会立刻把纪录刷新掉 */
+    const oldBest = bw ? S.bestRepsOf(type) : S.getBestWeight(type)
     S.addSet(this.data.date, type, reps, weight)
     S.setLastReps(type, reps)
     S.setLastWeight(type, weight)
+    const newBest = bw ? S.bestRepsOf(type) : S.getBestWeight(type)
+    if (newBest > oldBest) {
+      if (!this._newRecords) this._newRecords = {}
+      this._newRecords[type] = true
+    }
     this.refresh()
     wx.vibrateShort({ type: 'light', fail() {} })
     this.celebrate()
@@ -587,7 +613,16 @@ Page({
     /* 弹窗里填的次数/负重同样记成「上次的值」，拨轮和负重框下次直接用 */
     S.setLastReps(this.data.modalType, reps)
     S.setLastWeight(this.data.modalType, weight)
-    S.addSet(this.data.date, this.data.modalType, reps, weight)
+    /* 破纪录判定在 addSet 之前取旧纪录 */
+    const type = this.data.modalType
+    const bw = this.data.modalBw
+    const oldBest = bw ? S.bestRepsOf(type) : S.getBestWeight(type)
+    S.addSet(this.data.date, type, reps, weight)
+    const newBest = bw ? S.bestRepsOf(type) : S.getBestWeight(type)
+    if (newBest > oldBest) {
+      if (!this._newRecords) this._newRecords = {}
+      this._newRecords[type] = true
+    }
     this.setData({ showModal: false })
     this.refresh()
     this.celebrate()
