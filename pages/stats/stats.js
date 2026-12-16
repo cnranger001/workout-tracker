@@ -9,9 +9,9 @@ Page({
       days: 0,
       spanDays: 0,
       streak: 0,
+      iceTimes: 0,
       /* 容量口径（kg/吨）：text + unit 由 U.formatLoad 决定按 kg 还是吨显示 */
       totalLoad: { text: '0', unit: 'kg' },
-      weekLoad: { text: '0', unit: 'kg' },
       avgLoad: { text: '0', unit: 'kg' }
     },
     byType: [],
@@ -23,7 +23,7 @@ Page({
     loadRangeText: '近 30 天',
     maxLoad: 1,
     loadAxisUnit: '吨',
-    bestLoad: null,
+    bestLoad: { date: '', text: '0', unit: 'kg', has: false },
     bestSets: [],
     empty: true
   },
@@ -79,15 +79,18 @@ Page({
       return { text: f.text, unit: f.unit }
     }
     const totalLoadKg = S.totalWeight()
-    const weekLoadKg = S.weekWeight()
+    const iceTimes = S.totalTimesOf('icebath')
     /* 日均容量按「最早打卡日 → 今天」的总天数摊，而不是只按有打卡的天数 */
     const avgLoadKg = spanDays > 0 ? Math.round(totalLoadKg / spanDays) : 0
 
     const bestLoadDay = S.bestLoadDay()
-    let bestLoadView = null
+    const bestLoadView = { date: '', text: '0', unit: 'kg', has: false }
     if (bestLoadDay) {
       const fb = fl(bestLoadDay.kg)
-      bestLoadView = { date: bestLoadDay.date, text: fb.text, unit: fb.unit }
+      bestLoadView.date = bestLoadDay.date
+      bestLoadView.text = fb.text
+      bestLoadView.unit = fb.unit
+      bestLoadView.has = true
     }
 
     const load = this.buildLoad(this.data.gran)
@@ -101,8 +104,8 @@ Page({
         days: days,
         spanDays: spanDays,
         streak: S.streakDays(),
+        iceTimes: iceTimes,
         totalLoad: fl(totalLoadKg),
-        weekLoad: fl(weekLoadKg),
         avgLoad: fl(avgLoadKg)
       },
       byType: byType,

@@ -8,35 +8,35 @@
 
   <block wx:else>
 
-    <!-- 核心指标 -->
+    <!-- 核心指标：第一排 4 个，第二排 3 个 -->
     <view class="grid">
+      <view class="grid-cell">
+        <view class="grid-num">{{summary.spanDays}}</view>
+        <view class="grid-label">总天数</view>
+      </view>
       <view class="grid-cell">
         <view class="grid-num">{{summary.totalLoad.text}}<text class="grid-unit">{{summary.totalLoad.unit}}</text></view>
         <view class="grid-label">累计容量</view>
+      </view>
+      <view class="grid-cell">
+        <view class="grid-num">{{summary.avgLoad.text}}<text class="grid-unit">{{summary.avgLoad.unit}}</text></view>
+        <view class="grid-label">日均容量</view>
+      </view>
+      <view class="grid-cell">
+        <view class="grid-num sm">{{bestLoad.text}}<text class="grid-unit">{{bestLoad.unit}}</text></view>
+        <view class="grid-label">单日最高</view>
       </view>
       <view class="grid-cell">
         <view class="grid-num">{{summary.days}}</view>
         <view class="grid-label">打卡天数</view>
       </view>
       <view class="grid-cell">
-        <view class="grid-num">{{summary.spanDays}}</view>
-        <view class="grid-label">总天数</view>
-      </view>
-      <view class="grid-cell">
         <view class="grid-num hl">{{summary.streak}}</view>
         <view class="grid-label">连续天数</view>
       </view>
       <view class="grid-cell">
-        <view class="grid-num">{{summary.weekLoad.text}}<text class="grid-unit">{{summary.weekLoad.unit}}</text></view>
-        <view class="grid-label">本周容量</view>
-      </view>
-      <view class="grid-cell">
-        <view class="grid-num">{{summary.avgLoad.text}}<text class="grid-unit">{{summary.avgLoad.unit}}</text></view>
-        <view class="grid-label">日均容量</view>
-      </view>
-      <view class="grid-cell" wx:if="{{bestLoad}}">
-        <view class="grid-num sm">{{bestLoad.text}}<text class="grid-unit">{{bestLoad.unit}}</text></view>
-        <view class="grid-label">单日最高</view>
+        <view class="grid-num">{{summary.iceTimes}}</view>
+        <view class="grid-label">冰水浴次数</view>
       </view>
     </view>
 
@@ -84,7 +84,7 @@
       <view class="share-entry-ar">›</view>
     </view>
 
-    <view class="foot-tip" wx:if="{{bestLoad}}">最佳纪录：{{bestLoad.date}} 共 {{bestLoad.text}} {{bestLoad.unit}}</view>
+    <view class="foot-tip" wx:if="{{bestLoad.has}}">最佳纪录：{{bestLoad.date}} 共 {{bestLoad.text}} {{bestLoad.unit}}</view>
   </block>
 
 </view>

@@ -1819,6 +1819,16 @@ function totalDays() {
   return getAllDates().length
 }
 
+/** 某个项目累计「次数」：按周目标的口径，同一天有记录就算 1 次 */
+function totalTimesOf(key) {
+  const all = getAll()
+  let n = 0
+  Object.keys(all).forEach(function (d) {
+    if ((all[d] || []).some(function (s) { return s.type === key })) n++
+  })
+  return n
+}
+
 /** 从最早打卡日到今天（含首尾）的自然日数 */
 function spanDays() {
   const dates = getAllDates()
@@ -2753,6 +2763,7 @@ module.exports = {
   totalReps: totalReps,
   totalByType: totalByType,
   totalDays: totalDays,
+  totalTimesOf: totalTimesOf,
   spanDays: spanDays,
   streakDays: streakDays,
   weekReps: weekReps,
