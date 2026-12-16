@@ -71,19 +71,21 @@
         <!-- 负重：点输入框不要连带展开分组明细 -->
         <view class="weight-row" catchtap="noop">
           <text class="best-hint {{item.gapTone}}" wx:if="{{item.bestHint}}">{{item.bestHint}}</text>
-          <text class="weight-label">负重</text>
-          <view class="weight-control">
-            <input
-              class="weight-input"
-              type="digit"
-              maxlength="6"
-              placeholder="0"
-              value="{{item.weight}}"
-              data-type="{{item.key}}"
-              bindinput="onCardWeightInput"
-            />
-            <text class="weight-unit">kg</text>
-          </view>
+          <block wx:if="{{!item.timed}}">
+            <text class="weight-label">负重</text>
+            <view class="weight-control">
+              <input
+                class="weight-input"
+                type="digit"
+                maxlength="6"
+                placeholder="0"
+                value="{{item.weight}}"
+                data-type="{{item.key}}"
+                bindinput="onCardWeightInput"
+              />
+              <text class="weight-unit">kg</text>
+            </view>
+          </block>
         </view>
       </view>
     </view>
@@ -105,7 +107,7 @@
       </view>
 
       <view class="ex-meta" data-type="{{item.key}}" bindtap="toggleSets" wx:if="{{item.setList.length > 0}}">
-        <text class="ex-meta-t">{{item.setList.length}}组 · {{item.done}}次</text>
+        <text class="ex-meta-t">{{item.setList.length}}组 · {{item.done}}{{item.countUnit}}</text>
         <view class="ex-meta-ic {{item.expanded ? 'open' : ''}}"></view>
       </view>
 
@@ -119,7 +121,7 @@
       <view class="set-row" wx:for="{{item.setList}}" wx:for-item="s" wx:key="id">
         <text class="set-index">第{{s.index}}组</text>
         <text class="set-weight" wx:if="{{s.weight > 0}}" style="color: {{item.color}};">{{s.weight}}kg</text>
-        <text class="set-reps">{{s.reps}}次</text>
+        <text class="set-reps">{{s.reps}}{{item.countUnit}}</text>
         <text class="set-time">{{s.time}}</text>
         <text class="set-del" data-id="{{s.id}}" bindtap="deleteSet">×</text>
       </view>
@@ -158,11 +160,11 @@
       <text class="modal-title">添加{{modalName}}</text>
     </view>
     <view class="field">
-      <text class="field-label">次数</text>
-      <input class="field-input" type="number" placeholder="例如 15" value="{{inputReps}}" focus="{{showModal}}" bindinput="onRepsInput" />
-      <text class="field-unit">次</text>
+      <text class="field-label">{{modalTimed ? '时长' : '次数'}}</text>
+      <input class="field-input" type="number" placeholder="{{modalTimed ? '例如 10' : '例如 15'}}" value="{{inputReps}}" focus="{{showModal}}" bindinput="onRepsInput" />
+      <text class="field-unit">{{modalUnit}}</text>
     </view>
-    <view class="field">
+    <view class="field" wx:if="{{!modalTimed}}">
       <text class="field-label">负重</text>
       <input class="field-input" type="digit" placeholder="可不填" value="{{inputWeight}}" bindinput="onWeightInput" />
       <text class="field-unit">kg</text>

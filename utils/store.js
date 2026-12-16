@@ -39,7 +39,10 @@ const BUILTIN = [
   /* 卧推与下拉类：负重来自杠铃 / 哑铃 / 器械配重，自重比例按 0% 处理 */
   { key: 'dbbench', name: '哑铃卧推', emoji: '🏋️', icon: 'dbbench', color: '#8B5CF6', soft: '#F1EBFE', desc: '胸部 · 胸大肌', goal: 20 },
   { key: 'benchpress', name: '杠铃卧推', emoji: '🏋️', icon: 'benchpress', color: '#E3A800', soft: '#FFF3C9', desc: '胸部 · 胸大肌', goal: 20 },
-  { key: 'pulldown', name: '高位下拉', emoji: '🏋️', icon: 'pulldown', color: '#06B6D4', soft: '#E4F6FA', desc: '背部 · 背阔肌', goal: 30 }
+  { key: 'pulldown', name: '高位下拉', emoji: '🏋️', icon: 'pulldown', color: '#06B6D4', soft: '#E4F6FA', desc: '背部 · 背阔肌', goal: 30 },
+  /* 冰水浴：恢复类项目，按浸泡分钟数记录（reps 字段存分钟），不折算负重 / 自重。
+     目标是「每周 3 次」，按有记录的天数计数，与单次浸泡时长（分钟）无关 */
+  { key: 'icebath', name: '冰水浴', emoji: '🧊', icon: 'icebath', color: '#06B6D4', soft: '#E4F6FA', desc: '恢复 · 冷水浸泡', goal: 3, unit: 'min', goalPeriod: 'week' }
 ]
 
 /** 自定义项目可选图标 */
@@ -83,7 +86,8 @@ const ICON_FILES = {
   calf: '/images/ex-calf.png',
   legpresscalf: '/images/ex-legpresscalf.png',
   powerbar: '/images/ex-powerbar.png',
-  nordic: '/images/ex-nordic.png'
+  nordic: '/images/ex-nordic.png',
+  icebath: '/images/ex-icebath.png'
 }
 
 /** 老令牌 → 新令牌（杠铃划船的旧图标已换成坐姿绳索划船） */
@@ -98,7 +102,7 @@ const ICON_NAMES = {
   bulgarian: '保加利亚深蹲', lateral: '侧平举', hipbridge: '臀推', lunge: '箭步蹲',
   run: '跑步', ohp: '站姿推举',
   invertedrow: '澳式引体', abduct: '髋外展', adduct: '髋内收', calf: '提踵', legpresscalf: '倒蹬机提踵',
-  powerbar: '臂力棒', nordic: '北欧挺'
+  powerbar: '臂力棒', nordic: '北欧挺', icebath: '冰水浴'
 }
 
 /**
@@ -117,7 +121,8 @@ const MUSCLE_BY_ICON = {
   lunge: '下肢 · 臀腿', run: '有氧 · 全身', ohp: '肩部 · 三角肌',
   invertedrow: '背部 · 中背', abduct: '臀部 · 臀中肌', adduct: '大腿 · 内收肌',
   calf: '小腿 · 腓肠肌', legpresscalf: '小腿 · 比目鱼肌', powerbar: '上肢 · 胸肩三头',
-  nordic: '下肢 · 腘绳肌'
+  nordic: '下肢 · 腘绳肌',
+  icebath: '恢复 · 冷水浸泡'
 }
 
 /** 项目描述为空时，用图标推一个训练部位出来（拿不到就返回 ''） */
@@ -504,6 +509,7 @@ const DBBENCH_KEY = 'dbbench'
 const BENCHPRESS_KEY = 'benchpress'
 const PULLDOWN_KEY = 'pulldown'
 const NORDIC_KEY = 'nordic'
+const ICEBATH_KEY = 'icebath'
 
 /**
  * 项目改名表：旧名（名称核心）→ 新名。
@@ -613,9 +619,33 @@ function isNordicName(name) {
     core.indexOf('nordic') >= 0
 }
 
+/** 冰水浴：中文「冰水浴 / 冰浴 / 冷水浴」或英文名（nameCore 抹平空格和大小写） */
+function isIcebathName(name) {
+  const core = nameCore(name)
+  return core.indexOf('冰水浴') >= 0 || core.indexOf('冰浴') >= 0 ||
+    core.indexOf('冷水浴') >= 0 || core.indexOf('icebath') >= 0
+}
+
 /** 按 key 取一条内置定义 */
 function builtinDef(key) {
   return BUILTIN.filter(function (e) { return e.key === key })[0] || null
+}
+
+/** 项目的计数单位：默认按「次」，内置定义或老数据带 unit:'min' 的按分钟 */
+function unitOf(e) {
+  if (e && (e.unit === 'min' || e.unit === 'reps')) return e.unit
+  const b = e && builtinDef(e.key)
+  return (b && b.unit) || 'reps'
+}
+
+/** 计时项目（冰水浴）：reps 字段存分钟数，不计负重 / 自重 */
+function isTimedExercise(ex) {
+  return unitOf(ex) === 'min'
+}
+
+/** 成绩按数值次数（或分钟）算，而不是按 kg 算的项目 */
+function isCountExercise(ex) {
+  return isTimedExercise(ex) || isBodyweightExercise(ex)
 }
 
 /**
@@ -644,6 +674,7 @@ function promoteBuiltin(list, key, isMatch) {
       builtin: true, hidden: false
     }
     if (Number(def.defaultWeight) > 0) fresh.defaultWeight = Number(def.defaultWeight)
+    if (def.unit) fresh.unit = def.unit
     list.push(fresh)
     return true    /* 新补的项目要落盘，否则下次读取又不见了 */
   }
@@ -674,6 +705,10 @@ function promoteBuiltin(list, key, isMatch) {
     canon.defaultWeight = Number(def.defaultWeight)
     changed = true
   }
+  /* 计时项目的单位要补上（老自定义项升级过来时没有这个字段） */
+  if (def.unit && !canon.unit) { canon.unit = def.unit; changed = true }
+  /* 周目标标记补上（老版本的内置冰水浴没有这个字段） */
+  if (def.goalPeriod && !canon.goalPeriod) { canon.goalPeriod = def.goalPeriod; changed = true }
 
   if (!oldKeys.length) return changed
 
@@ -862,6 +897,7 @@ function mergeDuplicateExercises(list) {
   if (promoteBuiltin(list, BENCHPRESS_KEY, isBarbellBenchName)) listChanged = true
   if (promoteBuiltin(list, PULLDOWN_KEY, isPulldownName)) listChanged = true
   if (promoteBuiltin(list, NORDIC_KEY, isNordicName)) listChanged = true
+  if (promoteBuiltin(list, ICEBATH_KEY, isIcebathName)) listChanged = true
 
   /* 项目改名：老名字就地升级，已有记录跟着走（记录挂在 key 上，不用动） */
   list.forEach(function (e) {
@@ -1013,6 +1049,8 @@ function ensureList() {
       groupId: ensureGroups()[0].id
     }
     if (Number(e.defaultWeight) > 0) item.defaultWeight = Number(e.defaultWeight)
+    if (e.unit) item.unit = e.unit
+    if (e.goalPeriod) item.goalPeriod = e.goalPeriod
     return item
   })
   writeList(seed)
@@ -1024,13 +1062,37 @@ function softOf(color) {
   return hit ? hit.soft : '#F4F2E8'
 }
 
-/** 某个项目的每日目标 */
+/** 某个项目的目标。周目标（每周 N 次）最多 7，超出的旧「每日分钟」值一律回落到内置默认 */
 function goalOf(key) {
+  const b = BUILTIN.filter(function (e) { return e.key === key })[0]
+  const max = b && b.goalPeriod === 'week' ? 7 : Infinity
   const g = wx.getStorageSync(GOAL_KEY) || {}
   const v = Number(g[key])
-  if (v > 0) return v
-  const b = BUILTIN.filter(function (e) { return e.key === key })[0]
+  if (v > 0 && v <= max) return v
   return b ? b.goal : DEFAULT_CUSTOM_GOAL
+}
+
+/** 目标周期：'week' = 每周 N 次（按有记录的天数计）；默认 'day' = 每日目标 */
+function goalPeriodOf(e) {
+  return e && e.goalPeriod === 'week' ? 'week' : 'day'
+}
+
+/**
+ * 本周（周一~周日）某个项目「有记录的天数」——一天只要记过一次就算 1 次。
+ * 用 util 的 weekRange 口径，date 传任意本周内的日期都得到同一区间。
+ */
+function weeklyTimesOf(key, date) {
+  const range = U.weekRange(date || U.today())
+  const all = getAll()
+  let days = 0
+  Object.keys(all).forEach(function (d) {
+    if (d < range.start || d > range.end) return
+    const sets = all[d] || []
+    for (let i = 0; i < sets.length; i++) {
+      if (sets[i].type === key) { days++; return }
+    }
+  })
+  return days
 }
 
 /* 主色从蓝紫换成柠檬黄，老设备里已经存下的旧颜色在这里就地升级一次 */
@@ -1071,12 +1133,16 @@ function decorate(e, groupNames) {
     builtin: !!e.builtin,
     hidden: !!e.hidden,
     goal: goalOf(e.key),
+    goalPeriod: goalPeriodOf(e),                    // 目标周期：week=每周 N 次 / day=每日目标
     bwRatio: bodyweightRatio(e),                    // 有效自重比例（0~1）
     bwPercent: Math.round(bodyweightRatio(e) * 100),
     bwDefault: defaultBodyweightRatio(e),
     bwDefaultPercent: Math.round(defaultBodyweightRatio(e) * 100),
     bwCustom: hasCustomBodyweightRatio(e),
     defaultWeight: Number(e.defaultWeight) || 0,       // 项目默认负重（kg），0 = 无
+    unit: unitOf(e),                                   // 计数单位：reps=次 / min=分钟
+    timed: isTimedExercise(e),                         // 计时项目（冰水浴）
+    countBased: isCountExercise(e),                    // 成绩按数值次数/分钟算，不按 kg
     groupId: e.groupId || DEFAULT_GROUP_ID,
     groupName: (groupNames && groupNames[e.groupId]) || ''
   }
@@ -1637,7 +1703,7 @@ function recordBreaksOfDay(date) {
     repsByDay[d] = {}
     ;(all[d] || []).forEach(function (set) {
       const k = set.type
-      if (!k || !isBodyweightExercise(exercises[k])) return
+      if (!k || !isCountExercise(exercises[k])) return
       repsByDay[d][k] = (repsByDay[d][k] || 0) + Math.max(0, Number(set.reps) || 0)
     })
   })
@@ -1652,7 +1718,7 @@ function recordBreaksOfDay(date) {
     if (!d || d >= day) return
     ;(all[d] || []).forEach(function (set) {
       const k = set.type
-      if (!k || isBodyweightExercise(exercises[k])) return
+      if (!k || isCountExercise(exercises[k])) return
       const w = Math.round((Number(set.weight) || 0) * 10) / 10
       if (w > (beforeWeight[k] || 0)) beforeWeight[k] = w
     })
@@ -1669,7 +1735,7 @@ function recordBreaksOfDay(date) {
       todayReps[k] = 0
       order.push(k)
     }
-    if (isBodyweightExercise(exercises[k])) {
+    if (isCountExercise(exercises[k])) {
       todayReps[k] += Math.max(0, Number(set.reps) || 0)
       return
     }
@@ -1679,10 +1745,14 @@ function recordBreaksOfDay(date) {
 
   const out = []
   order.forEach(function (k) {
-    const bw = isBodyweightExercise(exercises[k])
+    const bw = isCountExercise(exercises[k])
     const name = (exercises[k] && exercises[k].name) || k
     if (bw && todayReps[k] > (beforeReps[k] || 0)) {
-      out.push({ key: k, name: name, kind: 'reps', weight: 0, reps: Math.round(todayReps[k]) })
+      out.push({
+        key: k, name: name, kind: 'reps', weight: 0,
+        reps: Math.round(todayReps[k]),
+        unit: isTimedExercise(exercises[k]) ? 'min' : 'reps'
+      })
     } else if (!bw && todayWeight[k] > (beforeWeight[k] || 0)) {
       out.push({ key: k, name: name, kind: 'weight', weight: todayWeight[k], reps: 0 })
     }
@@ -1919,7 +1989,8 @@ function exerciseLoadRank(date, key) {
   const all = getAll()
   const exercises = getExerciseMap()
   const ex = exercises[key] || {}
-  const bw = isBodyweightExercise(ex)
+  const bw = isCountExercise(ex)
+  const timed = isTimedExercise(ex)
   const bodyWeight = getProfile().weight
   const days = []
 
@@ -1950,7 +2021,7 @@ function exerciseLoadRank(date, key) {
   return {
     rank: higher + 1,
     days: days.length,
-    unit: bw ? 'reps' : 'kg',
+    unit: bw ? (timed ? 'min' : 'reps') : 'kg',
     value: mine.v,
     prev: prev,
     gap: gap,
@@ -2328,6 +2399,8 @@ function exportBackup() {
       const o = { k: e.key, n: e.name, e: e.emoji, c: e.color, b: e.builtin ? 1 : 0, h: e.hidden ? 1 : 0 }
       if (e.icon) o.i = e.icon
       if (hasCustomBodyweightRatio(e)) o.bw = Math.round(Number(e.bwRatio) * 100)
+      if (e.unit === 'min') o.u = 'min'
+      if (e.goalPeriod === 'week') o.gp = 'week'
       if (Number(e.defaultWeight) > 0) o.dw = Number(e.defaultWeight)
       if (e.groupId) o.g = e.groupId
       return o
@@ -2411,6 +2484,8 @@ function parseBackup(text) {
       const bw = Number(e.bw)
       if (isFinite(bw) && bw >= 0) item.bwRatio = Math.min(MAX_BW_RATIO, bw / 100)
     }
+    if (e.u === 'min') item.unit = 'min'
+    if (e.gp === 'week') item.goalPeriod = 'week'
     if (e.dw !== undefined && e.dw !== null && e.dw !== '') {
       const dw = Number(e.dw)
       if (isFinite(dw) && dw > 0) item.defaultWeight = Math.min(500, Math.round(dw * 10) / 10)
@@ -2497,6 +2572,8 @@ function importBackup(text, mode) {
         builtin: e.builtin, hidden: e.hidden
       }
       if (hasCustomBodyweightRatio(e)) item.bwRatio = Number(e.bwRatio)
+      if (e.unit === 'min') item.unit = 'min'
+      if (e.goalPeriod === 'week') item.goalPeriod = 'week'
       if (Number(e.defaultWeight) > 0) item.defaultWeight = Number(e.defaultWeight)
       if (e.groupId) item.groupId = e.groupId
       return item
@@ -2621,6 +2698,9 @@ module.exports = {
   removeDay: removeDay,
   getGoals: getGoals,
   setGoal: setGoal,
+  goalOf: goalOf,
+  goalPeriodOf: goalPeriodOf,
+  weeklyTimesOf: weeklyTimesOf,
   getLastReps: getLastReps,
   setLastReps: setLastReps,
   getAllLastReps: getAllLastReps,
@@ -2640,6 +2720,9 @@ module.exports = {
   hasCustomBodyweightRatio: hasCustomBodyweightRatio,
   bodyweightRatio: bodyweightRatio,
   isBodyweightExercise: isBodyweightExercise,
+  unitOf: unitOf,
+  isTimedExercise: isTimedExercise,
+  isCountExercise: isCountExercise,
   estimateSetLoad: estimateSetLoad,
   totalWeightOfDay: totalWeightOfDay,
   recordBreaksOfDay: recordBreaksOfDay,

@@ -56,7 +56,7 @@
         <view class="type-body">
           <view class="type-top">
             <text class="type-name">{{item.name}}</text>
-            <text class="type-num" style="color: {{item.color}};">{{item.total}} 次</text>
+            <text class="type-num" style="color: {{item.color}};">{{item.total}} {{item.unitLabel}}</text>
           </view>
           <view class="type-bar">
             <view class="type-fill" style="width: {{item.pct}}%; background: {{item.color}};"></view>
@@ -64,7 +64,7 @@
           <view class="type-sub">
             <text wx:if="{{item.load > 0}}" class="type-load">{{item.loadText}} {{item.loadUnit}}</text>
             <text wx:if="{{item.load > 0}}" class="type-dot"> · </text>
-            <text>单组最高 {{item.best}} 次</text>
+            <text>单组最高 {{item.best}} {{item.unitLabel}}</text>
           </view>
         </view>
       </view>

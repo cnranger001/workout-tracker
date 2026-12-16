@@ -40,7 +40,10 @@
           <text class="tag gray" wx:if="{{item.hidden}}">已隐藏</text>
           <text class="tag gray" wx:if="{{groups.length >= 2 && item.groupName}}">{{item.groupName}}</text>
         </view>
-        <view class="ex-go">每日目标 {{item.goal}} 次 · 自重 {{item.bwPercent}}%<text wx:if="{{item.best > 0}}"> · 负重纪录 {{item.bestText}}kg</text></view>
+        <view class="ex-go">
+          <block wx:if="{{item.goalPeriod === 'week'}}">每周目标 {{item.goal}} 次 · 本周已完成 {{item.weekDone}} 次</block>
+          <block wx:else>{{item.goalLabel || '每日目标'}} {{item.goal}} {{item.unitLabel}}<block wx:if="{{!item.timed}}"> · 自重 {{item.bwPercent}}%<text wx:if="{{item.best > 0}}"> · 负重纪录 {{item.bestText}}kg</text></block></block>
+        </view>
       </view>
       <view class="ex-ar">›</view>
     </view>
@@ -73,10 +76,10 @@
 
     <input class="inp" value="{{form.name}}" placeholder="项目名称（最多 8 个字）" maxlength="8" focus="{{sheet}}" bindinput="onNameInput" />
 
-    <view class="sheet-label">每日目标</view>
+    <view class="sheet-label">{{form.goalLabel || '每日目标'}}<text class="label-note" wx:if="{{form.goalPeriod === 'week'}}">本周有记录的天数</text></view>
     <view class="goal-row">
       <input class="inp goal-inp" type="number" value="{{form.goal}}" placeholder="{{goalHint}}" bindinput="onGoalInput" />
-      <text class="goal-unit">次</text>
+      <text class="goal-unit">{{form.goalUnitLabel || '次'}}</text>
     </view>
 
     <view class="sheet-label">所属分组<text class="label-note">打卡首页的 tab</text></view>
@@ -84,32 +87,34 @@
       <view class="grp-chip {{form.groupId === item.id ? 'on' : ''}}" wx:for="{{groups}}" wx:key="id" data-id="{{item.id}}" bindtap="pickGroup">{{item.name}}</view>
     </view>
 
-    <view class="sheet-label">自重比例<text class="label-note">用于估算总重量</text></view>
-    <view class="ratio-card">
-      <view class="ratio-head">
-        <text class="ratio-value">{{form.bwPercent}}%</text>
-        <text class="ratio-each" wx:if="{{bodyWeight > 0}}">体重 {{bodyWeight}}kg · 每次约 {{form.bwEach}}kg</text>
-        <text class="ratio-each warn" wx:else>未设置体重，暂不折算</text>
+    <block wx:if="{{!form.timed}}">
+      <view class="sheet-label">自重比例<text class="label-note">用于估算总重量</text></view>
+      <view class="ratio-card">
+        <view class="ratio-head">
+          <text class="ratio-value">{{form.bwPercent}}%</text>
+          <text class="ratio-each" wx:if="{{bodyWeight > 0}}">体重 {{bodyWeight}}kg · 每次约 {{form.bwEach}}kg</text>
+          <text class="ratio-each warn" wx:else>未设置体重，暂不折算</text>
+        </view>
+        <slider
+          class="ratio-slider"
+          min="0"
+          max="100"
+          step="5"
+          value="{{form.bwPercent}}"
+          activeColor="#FFC300"
+          backgroundColor="#F0EDE0"
+          blockColor="#E0A100"
+          block-size="22"
+          bindchanging="onRatioChange"
+          bindchange="onRatioChange"
+        />
+        <view class="ratio-foot">
+          <text>0% = 只计算额外负重</text>
+          <text class="ratio-reset" wx:if="{{form.bwCustom}}" bindtap="resetRatio">恢复推荐 {{form.bwDefault}}%</text>
+          <text wx:else>推荐 {{form.bwDefault}}%</text>
+        </view>
       </view>
-      <slider
-        class="ratio-slider"
-        min="0"
-        max="100"
-        step="5"
-        value="{{form.bwPercent}}"
-        activeColor="#FFC300"
-        backgroundColor="#F0EDE0"
-        blockColor="#E0A100"
-        block-size="22"
-        bindchanging="onRatioChange"
-        bindchange="onRatioChange"
-      />
-      <view class="ratio-foot">
-        <text>0% = 只计算额外负重</text>
-        <text class="ratio-reset" wx:if="{{form.bwCustom}}" bindtap="resetRatio">恢复推荐 {{form.bwDefault}}%</text>
-        <text wx:else>推荐 {{form.bwDefault}}%</text>
-      </view>
-    </view>
+    </block>
 
     <view class="sheet-label">专属图标</view>
     <view class="grid">

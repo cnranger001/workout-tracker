@@ -31,7 +31,11 @@ Page({
         const reps = sets
           .filter(function (s) { return s.type === ex.key })
           .reduce(function (a, s) { return a + s.reps }, 0)
-        return { key: ex.key, name: ex.name, icon: ex.icon, iconPath: ex.iconPath, color: ex.color, soft: ex.soft, reps: reps }
+        return {
+          key: ex.key, name: ex.name, icon: ex.icon, iconPath: ex.iconPath,
+          color: ex.color, soft: ex.soft, reps: reps,
+          unitLabel: ex.timed ? '分钟' : '次'
+        }
       }).filter(function (it) { return it.reps > 0 })
 
       const total = sets.reduce(function (a, s) { return a + s.reps }, 0)
@@ -46,6 +50,7 @@ Page({
           iconPath: ex.iconPath || '',
           color: ex.color,
           reps: s.reps,
+          unitLabel: ex.timed ? '分钟' : '次',
           weight: s.weight,
           time: U.formatTime(s.ts)
         }

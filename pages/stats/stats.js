@@ -56,6 +56,7 @@ Page({
         soft: ex.soft,
         total: totals[ex.key] || 0,
         best: (S.bestSetOf(ex.key) || {}).reps || 0,
+        unitLabel: ex.timed ? '分钟' : '次',
         load: kg,
         loadText: fmt.text,
         loadUnit: fmt.unit

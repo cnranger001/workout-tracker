@@ -130,7 +130,11 @@ function recordBroadcast(date) {
   }
   if (!breaks.length) return '今日没有打破记录的项目'
   return breaks.map(function (b) {
-    if (b.kind === 'reps') return b.name + ' 次数新纪录 ' + kgText(b.reps) + '次'
+    if (b.kind === 'reps') {
+      return b.unit === 'min'
+        ? b.name + ' 时长新纪录 ' + kgText(b.reps) + '分钟'
+        : b.name + ' 次数新纪录 ' + kgText(b.reps) + '次'
+    }
     return b.name + ' 负重新纪录 ' + kgText(b.weight) + '公斤'
   }).join('，')
 }
@@ -181,6 +185,7 @@ function buildRows(totals, loads, sets) {
       muscle: ex.desc || S.muscleOf(ex.iconKey) || '',
       total: v,
       totalText: fmt(v),
+      unitLabel: ex.timed ? '分钟' : '次',
       sets: gs,
       setsText: fmt(gs),
       load: kg,
@@ -309,6 +314,7 @@ function parseQuery(o) {
         muscle: muscle,
         total: parseInt(p[3], 10) || 0,
         totalText: fmt(parseInt(p[3], 10) || 0),
+        unitLabel: '次',
         sets: sets,
         setsText: fmt(sets),
         load: kg,
@@ -815,7 +821,7 @@ Page({
 
         /* 先量出右侧数值列的宽度，左边项目名和肌群才知道能占多宽 */
         const kgStr = r.load > 0 ? (r.loadText + ' kg') : ''
-        const smallStr = (r.sets > 0 ? r.setsText + ' 组 · ' : '') + r.totalText + ' 次'
+        const smallStr = (r.sets > 0 ? r.setsText + ' 组 · ' : '') + r.totalText + ' ' + (r.unitLabel || '次')
         ctx.font = 'bold 28px sans-serif'
         const kgW = kgStr ? ctx.measureText(kgStr).width : 0
         ctx.font = kgStr ? '22px sans-serif' : 'bold 28px sans-serif'

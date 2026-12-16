@@ -36,7 +36,7 @@
           <text>{{it.name}}</text>
         </block>
         <text wx:else>{{it.icon}} {{it.name}}</text>
-        <text class="chip-num">{{it.reps}}</text>
+        <text class="chip-num">{{it.reps}}{{it.unitLabel}}</text>
       </view>
     </view>
 
@@ -46,7 +46,7 @@
         <text wx:else class="s-icon">{{s.icon}}</text>
         <text class="s-name" style="color: {{s.color}};">{{s.name}}</text>
         <text class="s-idx">第{{s.index}}组</text>
-        <text class="s-reps">{{s.reps}} 次</text>
+        <text class="s-reps">{{s.reps}} {{s.unitLabel}}</text>
         <text class="s-weight" wx:if="{{s.weight > 0}}">{{s.weight}}kg</text>
         <text class="s-time">{{s.time}}</text>
       </view>

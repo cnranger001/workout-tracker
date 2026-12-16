@@ -57,31 +57,33 @@ function bestHint(best, weightValue, isNew) {
 }
 
 /**
- * 自重项目纪录提示：历史最高「单日总次数」是多少、今天还差多少次。
- * 跟负重输入无关，所以输入 kg 时这行不会跳。
- * isNew 含义同 bestHint：今天的总次数刚超过旧纪录时显示「新纪录」。
+ * 次数 / 时长纪录提示：历史最高「单日总数」是多少、今天还差多少。
+ * 自重项目按次数，冰水浴这类计时项目按分钟（unit='min'）；都不看负重输入。
+ * isNew 含义同 bestHint：今天的总数刚超过旧纪录时显示「新纪录」。
  */
-function repsHint(best, done, isNew) {
+function repsHint(best, done, isNew, unit) {
+  const u = unit === 'min' ? '分钟' : '次'
+  const noun = unit === 'min' ? '时长' : '次数'
   const b = Math.round(Number(best) || 0)
-  if (b <= 0) return { best: 0, text: '暂无次数纪录', tone: 'none' }
+  if (b <= 0) return { best: 0, text: '暂无' + noun + '纪录', tone: 'none' }
   const cur = Math.round(Number(done) || 0)
   const gap = b - cur
-  if (gap > 0) return { best: b, text: '纪录 ' + formatKg(b) + '次 · 还差 ' + formatKg(gap) + '次', tone: 'behind' }
+  if (gap > 0) return { best: b, text: '纪录 ' + formatKg(b) + u + ' · 还差 ' + formatKg(gap) + u, tone: 'behind' }
   if (gap === 0) {
     return isNew
-      ? { best: b, text: '纪录 ' + formatKg(b) + '次 · 新纪录', tone: 'ahead' }
-      : { best: b, text: '纪录 ' + formatKg(b) + '次 · 已追平', tone: 'match' }
+      ? { best: b, text: '纪录 ' + formatKg(b) + u + ' · 新纪录', tone: 'ahead' }
+      : { best: b, text: '纪录 ' + formatKg(b) + u + ' · 已追平', tone: 'match' }
   }
-  return { best: b, text: '纪录 ' + formatKg(b) + '次 · 超出 ' + formatKg(-gap) + '次', tone: 'ahead' }
+  return { best: b, text: '纪录 ' + formatKg(b) + u + ' · 超出 ' + formatKg(-gap) + u, tone: 'ahead' }
 }
 
-/** 单项当日成绩的历史排名提示：自重项目用「次」，其他用 kg */
+/** 单项当日成绩的历史排名提示：次数 / 分钟 / kg 三种口径 */
 function loadRankHint(rank) {
   if (!rank) return ''
   if (rank.rank <= 1) return '历史第 1 · 已是最高'
-  const reps = rank.unit === 'reps'
-  const gap = reps ? rank.gap : rank.gapKg
-  return '历史第 ' + rank.rank + ' · 还差 ' + formatKg(gap) + (reps ? '次' : 'kg') + ' 进第 ' + (rank.rank - 1)
+  const u = rank.unit === 'min' ? '分钟' : (rank.unit === 'reps' ? '次' : 'kg')
+  const gap = rank.unit === 'kg' ? rank.gapKg : rank.gap
+  return '历史第 ' + rank.rank + ' · 还差 ' + formatKg(gap) + u + ' 进第 ' + (rank.rank - 1)
 }
 
 /* 以 center 为中心生成一整条拨轮（自左向右递增）；超出 1~100 的格子留空 */
@@ -289,15 +291,18 @@ Page({
       const weight = weightMap[ex.key] !== undefined
         ? weightMap[ex.key]
         : (lastWeights[ex.key] > 0 ? String(lastWeights[ex.key]) : '')
-      /* 自重项目按当天总次数算纪录/排名，其他项目按负重 kg */
-      const bw = S.isBodyweightExercise(ex)
-      const bh = bw
-        ? repsHint(S.bestRepsOf(ex.key), done, !!newRecords[ex.key])
+      /* 自重 / 计时项目按当天总次数（或分钟）算纪录排名，其他项目按负重 kg */
+      const count = S.isCountExercise(ex)
+      const bh = count
+        ? repsHint(S.bestRepsOf(ex.key), done, !!newRecords[ex.key], ex.unit)
         : bestHint(bestMap[ex.key], weight, !!newRecords[ex.key])
       const lr = S.exerciseLoadRank(date, ex.key)
       return {
         key: ex.key,
         isLatest: ex.key === lastKey,
+        unit: ex.unit,
+        timed: !!ex.timed,
+        countUnit: ex.timed ? '分钟' : '次',
         reps: reps,
         weight: weight,
         best: bh.best,
@@ -473,11 +478,11 @@ Page({
     if (!this._weights) this._weights = {}
     this._weights[type] = value
     S.setLastWeight(type, value)
-    /* 负重项目边输入边刷新「离纪录还差多少公斤」；自重项目只按次数算，不受输入影响 */
+    /* 负重项目边输入边刷新「离纪录还差多少公斤」；自重 / 计时项目不受输入影响 */
     const ex = S.getExerciseMap()[type] || {}
     const card = this.data.cards[i]
-    const bh = S.isBodyweightExercise(ex)
-      ? repsHint(S.bestRepsOf(type), card.done)
+    const bh = S.isCountExercise(ex)
+      ? repsHint(S.bestRepsOf(type), card.done, false, ex.unit)
       : bestHint(S.getBestWeight(type), value)
     const patch = {}
     patch['cards[' + i + '].weight'] = value
@@ -511,13 +516,13 @@ Page({
     }
 
     const ex = S.getExerciseMap()[type] || {}
-    const bw = S.isBodyweightExercise(ex)
+    const count = S.isCountExercise(ex)
     /* 破纪录判定必须在 addSet 之前取旧纪录：addSet 会立刻把纪录刷新掉 */
-    const oldBest = bw ? S.bestRepsOf(type) : S.getBestWeight(type)
+    const oldBest = count ? S.bestRepsOf(type) : S.getBestWeight(type)
     S.addSet(this.data.date, type, reps, weight)
     S.setLastReps(type, reps)
     S.setLastWeight(type, weight)
-    const newBest = bw ? S.bestRepsOf(type) : S.getBestWeight(type)
+    const newBest = count ? S.bestRepsOf(type) : S.getBestWeight(type)
     if (newBest > oldBest) {
       if (!this._newRecords) this._newRecords = {}
       this._newRecords[type] = true
@@ -552,9 +557,9 @@ Page({
     const ex = S.getExerciseMap()[type] || { name: '该项目' }
     const card = this.data.cards.filter(function (c) { return c.key === type })[0]
     const inputWeight = card ? (card.weight || '') : ''
-    const bw = S.isBodyweightExercise(ex)
-    const bh = bw
-      ? repsHint(S.bestRepsOf(type), card ? card.done : 0)
+    const count = S.isCountExercise(ex)
+    const bh = count
+      ? repsHint(S.bestRepsOf(type), card ? card.done : 0, false, ex.unit)
       : bestHint(S.getBestWeight(type), inputWeight)
     this.setData({
       showModal: true,
@@ -565,9 +570,12 @@ Page({
       modalColor: ex.color,
       inputReps: card ? String(card.reps) : '',
       inputWeight: inputWeight,
-      modalBest: bw ? bh.best : S.getBestWeight(type),
+      modalBest: count ? bh.best : S.getBestWeight(type),
       modalBestHint: bh.text,
-      modalBw: bw
+      modalBw: count,
+      modalCount: count,
+      modalTimed: !!ex.timed,
+      modalUnit: ex.timed ? '分钟' : '次'
     })
   },
 
@@ -582,8 +590,8 @@ Page({
   },
 
   onWeightInput(e) {
-    if (this.data.modalBw) {
-      /* 自重项目的纪录只看次数，改负重输入不提示 */
+    if (this.data.modalCount) {
+      /* 自重 / 计时项目的纪录只看次数（分钟），改负重输入不提示 */
       this.setData({ inputWeight: e.detail.value })
       return
     }
@@ -595,12 +603,13 @@ Page({
 
   confirmModal() {
     const reps = parseInt(this.data.inputReps, 10)
+    const unitLabel = this.data.modalTimed ? '分钟' : '次数'
     if (!reps || reps <= 0) {
-      wx.showToast({ title: '请输入次数', icon: 'none' })
+      wx.showToast({ title: '请输入' + unitLabel, icon: 'none' })
       return
     }
     if (reps > 2000) {
-      wx.showToast({ title: '次数太大啦', icon: 'none' })
+      wx.showToast({ title: unitLabel + '太大啦', icon: 'none' })
       return
     }
     const weight = parseFloat(this.data.inputWeight) || 0
@@ -615,10 +624,10 @@ Page({
     S.setLastWeight(this.data.modalType, weight)
     /* 破纪录判定在 addSet 之前取旧纪录 */
     const type = this.data.modalType
-    const bw = this.data.modalBw
-    const oldBest = bw ? S.bestRepsOf(type) : S.getBestWeight(type)
+    const count = this.data.modalCount
+    const oldBest = count ? S.bestRepsOf(type) : S.getBestWeight(type)
     S.addSet(this.data.date, type, reps, weight)
-    const newBest = bw ? S.bestRepsOf(type) : S.getBestWeight(type)
+    const newBest = count ? S.bestRepsOf(type) : S.getBestWeight(type)
     if (newBest > oldBest) {
       if (!this._newRecords) this._newRecords = {}
       this._newRecords[type] = true

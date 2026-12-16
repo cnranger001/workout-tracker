@@ -35,7 +35,7 @@
         <view class="sp-row" wx:for="{{rows}}" wx:key="key">
           <text class="sp-name">{{item.name}}</text>
           <text class="sp-muscle" wx:if="{{item.muscle}}">{{item.muscle}}</text>
-          <text class="sp-val {{item.load > 0 ? '' : 'solo'}}">{{item.sets > 0 ? item.setsText + ' 组 · ' : ''}}{{item.totalText}} 次</text>
+          <text class="sp-val {{item.load > 0 ? '' : 'solo'}}">{{item.sets > 0 ? item.setsText + ' 组 · ' : ''}}{{item.totalText}} {{item.unitLabel || '次'}}</text>
           <text class="sp-kg" wx:if="{{item.load > 0}}">{{item.loadText}} kg</text>
         </view>
       </view>

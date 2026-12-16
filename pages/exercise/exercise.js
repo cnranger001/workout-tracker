@@ -36,7 +36,12 @@ Page({
       color: '#E3A800',
       builtin: false,
       hidden: false,
-      goal: '',           // 每日目标（次），空 = 不改
+      goal: '',           // 每日目标（次 / 分钟），空 = 不改
+      goalPeriod: 'day',  // 目标周期：day=每日 / week=每周 N 次
+      goalLabel: '每日目标',
+      goalUnitLabel: '次',
+      timed: false,       // 计时项目（冰水浴）按分钟，不显示自重比例
+      unitLabel: '次',
       bwPercent: 0,       // 自重比例，界面用百分数
       bwDefault: 0,       // 当前运动类型的推荐比例
       bwCustom: false,    // 是否已手动调节
@@ -66,6 +71,13 @@ Page({
       const b = Math.round((Number(best[e.key]) || 0) * 10) / 10
       e.best = b
       e.bestText = String(b)
+      e.timed = !!e.timed
+      e.unitLabel = e.timed ? '分钟' : '次'
+      /* 周目标项目（如冰水浴）：目标按本周有记录的天数算，单位固定「次」 */
+      e.goalPeriod = e.goalPeriod === 'week' ? 'week' : 'day'
+      e.goalLabel = e.goalPeriod === 'week' ? '每周目标' : '每日目标'
+      e.goalUnitLabel = e.goalPeriod === 'week' ? '次' : e.unitLabel
+      e.weekDone = e.goalPeriod === 'week' ? S.weeklyTimesOf(e.key) : 0
     })
 
     /* 项目页与打卡首页共用同一个「当前分组」，切换后两边一致 */
@@ -211,6 +223,7 @@ Page({
       form: {
         name: '', emoji: '🏋️', iconKey: '', color: p.color,
         builtin: false, hidden: false, goal: '',
+        timed: false, unitLabel: '次', goalPeriod: 'day', goalLabel: '每日目标', goalUnitLabel: '次',
         bwPercent: 0, bwDefault: 0, bwCustom: false, bwEach: 0,
         groupId: this.defaultGroupId()
       }
@@ -233,6 +246,11 @@ Page({
         builtin: ex.builtin,
         hidden: ex.hidden,
         goal: String(ex.goal),
+        timed: !!ex.timed,
+        unitLabel: ex.unitLabel || '次',
+        goalPeriod: ex.goalPeriod,
+        goalLabel: ex.goalLabel,
+        goalUnitLabel: ex.goalUnitLabel,
         bwPercent: ex.bwPercent,
         bwDefault: ex.bwDefaultPercent,
         bwCustom: ex.bwCustom,
@@ -298,17 +316,20 @@ Page({
     const f = this.data.form
     const name = String(f.name || '').trim()
 
-    /* 每日目标：留空表示沿用原值（新增则用默认值） */
+    /* 目标：留空表示沿用原值（新增则用默认值）。周目标按本周天数算，最多 7 */
+    const weekGoal = f.goalPeriod === 'week'
+    const goalLabel = weekGoal ? '每周目标' : '每日目标'
     const goalRaw = String(f.goal || '').trim()
     let goal = 0
     if (goalRaw) {
       goal = parseInt(goalRaw, 10)
       if (!goal || goal <= 0) {
-        wx.showToast({ title: '每日目标请填正整数', icon: 'none' })
+        wx.showToast({ title: goalLabel + '请填正整数', icon: 'none' })
         return
       }
-      if (goal > 2000) {
-        wx.showToast({ title: '目标太大啦', icon: 'none' })
+      const goalMax = weekGoal ? 7 : 2000
+      if (goal > goalMax) {
+        wx.showToast({ title: goalLabel + '最多 ' + goalMax, icon: 'none' })
         return
       }
     }
