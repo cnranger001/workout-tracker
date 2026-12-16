@@ -214,6 +214,35 @@ Page({
         ctx.fillText(toTon ? (v / 1000).toFixed(1) : String(Math.round(v)), padL - 6, y)
       }
 
+      /* 柱顶「雪帽」：当天（或该桶区间内）做过冰水浴，就给柱子戴一顶积雪。
+         白色填充 + 淡蓝描边，叠在实心柱和白底虚线柱上都能看清 */
+      function drawSnowCap(cx, topY) {
+        const capH = Math.max(7, Math.min(10, barW + 3))
+        const halfW = barW / 2 + 2
+        ctx.save()
+        ctx.setLineDash([])
+        /* 浅冰蓝主体 + 白色高光：白底虚线柱和橙色实心柱上都能一眼认出是积雪 */
+        ctx.fillStyle = '#DDF1FB'
+        ctx.strokeStyle = '#7FC4E8'
+        ctx.lineWidth = 0.9
+        ctx.beginPath()
+        ctx.moveTo(cx - halfW, topY + capH * 0.55)
+        ctx.quadraticCurveTo(cx - halfW * 0.9, topY - capH * 0.35, cx - halfW * 0.25, topY - capH * 0.3)
+        ctx.quadraticCurveTo(cx, topY - capH * 0.62, cx + halfW * 0.3, topY - capH * 0.28)
+        ctx.quadraticCurveTo(cx + halfW * 0.9, topY - capH * 0.3, cx + halfW, topY + capH * 0.55)
+        ctx.closePath()
+        ctx.fill()
+        ctx.stroke()
+        /* 顶部白色高光，做出雪的反光感 */
+        ctx.strokeStyle = 'rgba(255,255,255,0.95)'
+        ctx.lineWidth = 1.2
+        ctx.beginPath()
+        ctx.moveTo(cx - halfW * 0.55, topY - capH * 0.05)
+        ctx.quadraticCurveTo(cx - halfW * 0.1, topY - capH * 0.5, cx + halfW * 0.45, topY - capH * 0.15)
+        ctx.stroke()
+        ctx.restore()
+      }
+
       /* 每天一根柱：最后一个桶（当前周期）加深；没训练的日子画满高虚线空心柱 */
       let peak = -1
       data.forEach(function (d, i) {
@@ -226,11 +255,14 @@ Page({
           ctx.lineWidth = 1
           ctx.strokeRect(cx - barW / 2 + 0.5, padT, barW - 1, plotH)
           ctx.restore()
+          if (d.ice) drawSnowCap(cx, padT)
           return
         }
         const bh = Math.max(2, (d.kg / max) * plotH)
+        const topY = padT + plotH - bh
         ctx.fillStyle = i === n - 1 ? th.brandDeep : th.brand
-        ctx.fillRect(cx - barW / 2, padT + plotH - bh, barW, bh)
+        ctx.fillRect(cx - barW / 2, topY, barW, bh)
+        if (d.ice) drawSnowCap(cx, topY)
       })
 
       /* 峰值日期：标在最高的那根柱子上方，靠边时向内收 */

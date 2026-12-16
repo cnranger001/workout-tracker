@@ -2116,10 +2116,13 @@ function weightBuckets(gran, count) {
 
   /* 先按天算好，再往桶里加，避免每个桶都遍历一遍全部记录 */
   const dayKg = {}
+  /* 当天是否做过冰水浴：图表柱顶画「雪帽」用；周/月桶只要区间内有一天就算 */
+  const dayIce = {}
   Object.keys(all).forEach(function (d) {
     dayKg[d] = (all[d] || []).reduce(function (sum, set) {
       return sum + estimateSetLoad(set, exercises[set.type], bodyWeight)
     }, 0)
+    dayIce[d] = (all[d] || []).some(function (set) { return set.type === 'icebath' }) ? 1 : 0
   })
   const dates = Object.keys(dayKg).sort()
 
@@ -2146,8 +2149,12 @@ function weightBuckets(gran, count) {
 
   return buckets.map(function (b) {
     let kg = 0
+    let ice = 0
     dates.forEach(function (d) {
-      if (d >= b.start && d <= b.end) kg += dayKg[d]
+      if (d >= b.start && d <= b.end) {
+        kg += dayKg[d]
+        if (dayIce[d]) ice = 1
+      }
     })
     let label
     if (gran === 'month') {
@@ -2156,7 +2163,7 @@ function weightBuckets(gran, count) {
     } else {
       label = String(Number(b.start.slice(5, 7))) + '/' + String(Number(b.start.slice(8, 10)))
     }
-    return { key: b.start, start: b.start, end: b.end, label: label, kg: Math.round(kg) }
+    return { key: b.start, start: b.start, end: b.end, label: label, kg: Math.round(kg), ice: ice }
   })
 }
 

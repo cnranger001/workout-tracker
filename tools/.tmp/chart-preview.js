@@ -19,10 +19,11 @@ const fn = 'function drawLoad() '
   + src.slice(start + 'drawLoad() '.length, end).trim().replace(/,$/, '')
 
 /* ---------- 造三种粒度的数据 ---------- */
-function mk(count, fnLabel, gen, forcePeakAt) {
+function mk(count, fnLabel, gen, forcePeakAt, iceIdx) {
   const out = []
+  const ices = iceIdx || []
   for (let i = 0; i < count; i++) {
-    out.push({ label: fnLabel(i), kg: gen(i) })
+    out.push({ label: fnLabel(i), kg: gen(i), ice: ices.indexOf(i) >= 0 ? 1 : 0 })
   }
   if (forcePeakAt != null) out[forcePeakAt].kg = 99999
   const max = Math.max.apply(null, out.map(function (s) { return s.kg }).concat([1]))
@@ -47,9 +48,10 @@ function monthLabel(i) {
   return yy + '/' + mm
 }
 
-const daySet = mk(30, dayLabel, function (i) { return (i * 7) % 5 === 0 ? 0 : 2800 + ((i * 1370) % 4300) })
-const weekSet = mk(30, weekLabel, function (i) { return (i * 3) % 7 === 0 ? 0 : 9000 + ((i * 4300) % 16000) }, 1)
-const monthSet = mk(30, monthLabel, function (i) { return 42000 + ((i * 9100) % 38000) }, 29)
+/* 冰水浴：daySet 第 5 根（有训练量）、第 10 根（kg=0 的虚线柱）、最后一根都戴雪帽 */
+const daySet = mk(30, dayLabel, function (i) { return (i * 7) % 5 === 0 ? 0 : 2800 + ((i * 1370) % 4300) }, null, [5, 10, 29])
+const weekSet = mk(30, weekLabel, function (i) { return (i * 3) % 7 === 0 ? 0 : 9000 + ((i * 4300) % 16000) }, 1, [3, 14])
+const monthSet = mk(30, monthLabel, function (i) { return 42000 + ((i * 9100) % 38000) }, 29, [8, 20])
 
 function card(title, rangeText, set, active) {
   const tabs = [['day', '日K'], ['week', '周K'], ['month', '月K']].map(function (t) {
