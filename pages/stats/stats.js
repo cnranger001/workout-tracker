@@ -214,8 +214,8 @@ Page({
         ctx.fillText(toTon ? (v / 1000).toFixed(1) : String(Math.round(v)), padL - 6, y)
       }
 
-      /* 柱顶「雪帽」：当天（或该桶区间内）做过冰水浴，就给柱子戴一顶积雪。
-         白色填充 + 淡蓝描边，叠在实心柱和白底虚线柱上都能看清 */
+      /* 图表顶部「雪帽」：当天（或该桶区间内）做过冰水浴，就在图表顶端画一顶积雪。
+         所有雪帽统一对齐最高柱的顶端（padT），不随各自柱子高矮浮动 */
       function drawSnowCap(cx, topY) {
         const capH = Math.max(7, Math.min(10, barW + 3))
         const halfW = barW / 2 + 2
@@ -262,7 +262,7 @@ Page({
         const topY = padT + plotH - bh
         ctx.fillStyle = i === n - 1 ? th.brandDeep : th.brand
         ctx.fillRect(cx - barW / 2, topY, barW, bh)
-        if (d.ice) drawSnowCap(cx, topY)
+        if (d.ice) drawSnowCap(cx, padT)
       })
 
       /* 峰值日期：标在最高的那根柱子上方，靠边时向内收 */
