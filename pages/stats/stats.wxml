@@ -19,6 +19,10 @@
         <view class="grid-label">打卡天数</view>
       </view>
       <view class="grid-cell">
+        <view class="grid-num">{{summary.spanDays}}</view>
+        <view class="grid-label">总天数</view>
+      </view>
+      <view class="grid-cell">
         <view class="grid-num hl">{{summary.streak}}</view>
         <view class="grid-label">连续天数</view>
       </view>

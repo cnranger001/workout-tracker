@@ -1819,6 +1819,14 @@ function totalDays() {
   return getAllDates().length
 }
 
+/** 从最早打卡日到今天（含首尾）的自然日数 */
+function spanDays() {
+  const dates = getAllDates()
+  if (dates.length === 0) return 0
+  /* getAllDates() 是倒序，最后一项即最早打卡日 */
+  return U.diffDays(dates[dates.length - 1], U.today()) + 1
+}
+
 function streakDays() {
   const dates = getAllDates()
   if (dates.length === 0) return 0
@@ -2745,6 +2753,7 @@ module.exports = {
   totalReps: totalReps,
   totalByType: totalByType,
   totalDays: totalDays,
+  spanDays: spanDays,
   streakDays: streakDays,
   weekReps: weekReps,
   weekWeight: weekWeight,

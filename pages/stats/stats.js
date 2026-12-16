@@ -7,6 +7,7 @@ Page({
     themeClass: '',   // 当前主题类名，由 utils/theme.js 写入
     summary: {
       days: 0,
+      spanDays: 0,
       streak: 0,
       /* 容量口径（kg/吨）：text + unit 由 U.formatLoad 决定按 kg 还是吨显示 */
       totalLoad: { text: '0', unit: 'kg' },
@@ -41,6 +42,7 @@ Page({
     const totals = S.totalByType()
     const loads = S.totalWeightByType()
     const days = S.totalDays()
+    const spanDays = S.spanDays()
 
     let totalLoad = 0
     const byType = S.getExercises().map(function (ex) {
@@ -78,7 +80,8 @@ Page({
     }
     const totalLoadKg = S.totalWeight()
     const weekLoadKg = S.weekWeight()
-    const avgLoadKg = days > 0 ? Math.round(totalLoadKg / days) : 0
+    /* 日均容量按「最早打卡日 → 今天」的总天数摊，而不是只按有打卡的天数 */
+    const avgLoadKg = spanDays > 0 ? Math.round(totalLoadKg / spanDays) : 0
 
     const bestLoadDay = S.bestLoadDay()
     let bestLoadView = null
@@ -96,6 +99,7 @@ Page({
     this.setData({
       summary: {
         days: days,
+        spanDays: spanDays,
         streak: S.streakDays(),
         totalLoad: fl(totalLoadKg),
         weekLoad: fl(weekLoadKg),

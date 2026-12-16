@@ -25,6 +25,11 @@ function addDays(dateStr, n) {
   return formatDate(d)
 }
 
+/** end - start 的自然日数（用 UTC 避免夏令时误差） */
+function diffDays(start, end) {
+  return Math.round((Date.parse(end + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / 86400000)
+}
+
 const WEEK_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
 /** 'YYYY-MM-DD' -> 周X */
@@ -150,6 +155,7 @@ module.exports = {
   formatDate,
   today,
   addDays,
+  diffDays,
   weekName,
   prettyDate,
   isToday,
