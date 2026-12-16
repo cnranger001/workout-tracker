@@ -23,7 +23,9 @@ function mk(count, fnLabel, gen, forcePeakAt, iceIdx) {
   const out = []
   const ices = iceIdx || []
   for (let i = 0; i < count; i++) {
-    out.push({ label: fnLabel(i), kg: gen(i), ice: ices.indexOf(i) >= 0 ? 1 : 0 })
+    const matched = ices.filter(function (v) { return v.i === i })
+    const iceCount = matched.length ? (matched[0].n || 1) : (ices.indexOf(i) >= 0 ? 1 : 0)
+    out.push({ label: fnLabel(i), kg: gen(i), ice: iceCount ? 1 : 0, iceCount: iceCount })
   }
   if (forcePeakAt != null) out[forcePeakAt].kg = 99999
   const max = Math.max.apply(null, out.map(function (s) { return s.kg }).concat([1]))
@@ -50,8 +52,8 @@ function monthLabel(i) {
 
 /* 冰水浴：daySet 第 5 根（有训练量）、第 10 根（kg=0 的虚线柱）、最后一根都戴雪帽 */
 const daySet = mk(30, dayLabel, function (i) { return (i * 7) % 5 === 0 ? 0 : 2800 + ((i * 1370) % 4300) }, null, [5, 10, 29])
-const weekSet = mk(30, weekLabel, function (i) { return (i * 3) % 7 === 0 ? 0 : 9000 + ((i * 4300) % 16000) }, 1, [3, 14])
-const monthSet = mk(30, monthLabel, function (i) { return 42000 + ((i * 9100) % 38000) }, 29, [8, 20])
+const weekSet = mk(30, weekLabel, function (i) { return (i * 3) % 7 === 0 ? 0 : 9000 + ((i * 4300) % 16000) }, 1, [{ i: 3, n: 2 }, { i: 14, n: 5 }])
+const monthSet = mk(30, monthLabel, function (i) { return 42000 + ((i * 9100) % 38000) }, 29, [{ i: 8, n: 4 }, { i: 20, n: 7 }])
 
 function card(title, rangeText, set, active) {
   const tabs = [['day', '日K'], ['week', '周K'], ['month', '月K']].map(function (t) {
@@ -60,7 +62,7 @@ function card(title, rangeText, set, active) {
   return '<div class="card">'
     + '<div class="card-title">' + title + '<span class="sub">' + rangeText + ' · 合计 ' + set.sumText + '</span></div>'
     + '<div class="ktabs">' + tabs + '</div>'
-    + '<canvas class="chart" data-set="' + JSON.stringify(set).replace(/"/g, '&quot;') + '"></canvas>'
+    + '<canvas class="chart" data-gran="' + active + '" data-set="' + JSON.stringify(set).replace(/"/g, '&quot;') + '"></canvas>'
     + '</div>'
 }
 
@@ -90,21 +92,21 @@ const html = `<!doctype html>
 
   ${fn}
 
-  function drawInto(cv, set) {
+  function drawInto(cv, set, gran) {
     const dpr = 2;
     const w = cv.clientWidth, h = cv.clientHeight;
     cv.width = w * dpr; cv.height = h * dpr;
     const ctx = cv.getContext('2d');
     ctx.scale(dpr, dpr);
     drawLoad.call({
-      data: { loadSeries: set.series, maxLoad: set.max, loadAxisUnit: set.unit },
+      data: { gran: gran, loadSeries: set.series, maxLoad: set.max, loadAxisUnit: set.unit },
       getCanvas: function (id, cb) { cb(ctx, w, h); }
     });
   }
 
   /* 等所有卡片和 drawLoad 都就绪后再逐张绘制，避免脚本先于函数定义执行 */
   document.querySelectorAll('canvas.chart').forEach(function (cv) {
-    drawInto(cv, JSON.parse(cv.getAttribute('data-set')));
+    drawInto(cv, JSON.parse(cv.getAttribute('data-set')), cv.getAttribute('data-gran'));
   });
 </script>
 </body></html>`
